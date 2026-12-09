@@ -1,0 +1,55 @@
+name: Build EASE1000 UF2
+
+on:
+push:
+pull_request:
+workflow_dispatch:
+
+jobs:
+build:
+runs-on: ubuntu-latest
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Install dependencies
+    run: |
+      sudo apt-get update
+      sudo apt-get install -y \
+        unzip \
+        cmake \
+        gcc-arm-none-eabi \
+        libnewlib-arm-none-eabi \
+        build-essential \
+        python3
+
+  - name: Extract project
+    run: |
+      unzip -qo EASE1000-pico.zip -d source
+
+  - name: Install Raspberry Pi Pico SDK
+    run: |
+      git clone --depth 1 \
+        --branch 2.1.1 \
+        --recurse-submodules \
+        --shallow-submodules \
+        https://github.com/raspberrypi/pico-sdk.git \
+        $HOME/pico-sdk
+
+  - name: Configure project
+    run: |
+      cmake -S source/EASE1000-pico \
+        -B source/EASE1000-pico/build \
+        -DPICO_SDK_PATH=$HOME/pico-sdk
+
+  - name: Compile firmware
+    run: |
+      cmake --build source/EASE1000-pico/build --parallel 4
+
+  - name: Upload UF2 firmware
+    uses: actions/upload-artifact@v4
+    with:
+      name: EASE1000-uf2
+      path: source/EASE1000-pico/build/*.uf2
+      if-no-files-found: error
